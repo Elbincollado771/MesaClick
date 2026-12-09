@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  ADMIN
+  EMPLEADO
+}
+
+enum EstadoMesa {
+  DISPONIBLE
+  RESERVADA
+  OCUPADA
+}
+
+enum EstadoReserva {
+  PENDIENTE
+  CONFIRMADA
+  OCUPADA
+  COMPLETADA
+  CANCELADA
+  NO_SHOW
+}
+
+model Usuario {
+  idUsuario      Int         @id @default(autoincrement()) @map("id_usuario")
+  nombre         String      @db.VarChar(120)
+  correo         String      @unique @db.VarChar(150)
+  contrasenaHash String      @map("contrasena_hash") @db.VarChar(255)
+  rol            RolUsuario  @default(EMPLEADO)
+  creadoEn       DateTime    @default(now()) @map("creado_en")
+  historial      Historial[]
+
+  @@map("usuarios")
+}
+
+model Cliente {
+  idCliente Int       @id @default(autoincrement()) @map("id_cliente")
+  nombre    String    @db.VarChar(120)
+  telefono  String    @db.VarChar(30)
+  correo    String    @unique @db.VarChar(150)
+  creadoEn  DateTime  @default(now()) @map("creado_en")
+  reservas  Reserva[]
+
+  @@map("clientes")
+}
+
+model Mesa {
+  idMesa    Int        @id @default(autoincrement()) @map("id_mesa")
+  numero    Int        @unique
+  capacidad Int
+  estado    EstadoMesa @default(DISPONIBLE)
+  reservas  Reserva[]
+
+  @@map("mesas")
+}
+
+model Reserva {
+  idReserva         Int           @id @default(autoincrement()) @map("id_reserva")
+  idCliente         Int           @map("id_cliente")
+  idMesa            Int           @map("id_mesa")
+  fecha             DateTime      @db.Date
+  horaInicio        DateTime      @map("hora_inicio") @db.Time(0)
+  horaFin           DateTime      @map("hora_fin") @db.Time(0)
+  cantidadPersonas  Int           @map("cantidad_personas")
+  estado            EstadoReserva @default(PENDIENTE)
+  tokenConfirmacion String        @unique @default(uuid()) @map("token_confirmacion") @db.VarChar(64)
+  creadoEn          DateTime      @default(now()) @map("creado_en")
+
+  cliente   Cliente     @relation(fields: [idCliente], references: [idCliente])
+  mesa      Mesa        @relation(fields: [idMesa], references: [idMesa])
+  historial Historial[]
+
+  @@index([idMesa, fecha, horaInicio])
+  @@map("reservas")
+}
+
+model Historial {
+  idHistorial Int      @id @default(autoincrement()) @map("id_historial")
+  idReserva   Int      @map("id_reserva")
+  idUsuario   Int?     @map("id_usuario")
+  accion      String   @db.VarChar(100)
+  detalle     String?  @db.VarChar(255)
+  fechaCambio DateTime @default(now()) @map("fecha_cambio")
+
+  reserva Reserva  @relation(fields: [idReserva], references: [idReserva], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [idUsuario], references: [idUsuario], onDelete: SetNull)
+
+  @@map("historial")
+}

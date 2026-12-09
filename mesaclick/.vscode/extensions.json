@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "Prisma.prisma",
+    "rangav.vscode-thunder-client",
+    "cweijan.vscode-mysql-client2"
+  ]
+}
