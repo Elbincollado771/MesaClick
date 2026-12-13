@@ -51,7 +51,7 @@ MesaClick utiliza una **arquitectura Cliente-Servidor en capas** organizada en u
 
 ### Diagrama de arquitectura
 
-![image.png](image.png)
+![Diagrama de arquitectura](docs/architecture/diagrama-arquitectura.png)
 
 ### Estructura de carpetas del repositorio
 
