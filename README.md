@@ -9,6 +9,8 @@
 
 **MesaClick** es una plataforma web responsiva diseñada para sustituir las agendas de papel y los registros manuales en restaurantes pequeños y medianos (tomando como caso de estudio al **Grupo Gastronómico Cibao** en Santiago de los Caballeros). Su objetivo es evitar reservas duplicadas, reducir las mesas vacías por inasistencias sin aviso y agilizar la operación del salón en horas pico.
 
+> Estructura del proyecto configurada tras la clínica técnica de la Semana 3 (Seminario de Proyecto II).
+
 ### Alcance del MVP (v1)
 
 - **Portal web para el comensal (`RF-01`):** consulta de disponibilidad y registro de reservas desde cualquier dispositivo sin instalar aplicaciones, con enlace por correo para confirmar o cancelar.
