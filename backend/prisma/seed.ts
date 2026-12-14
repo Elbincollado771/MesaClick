@@ -1,40 +1,37 @@
-import bcrypt from 'bcryptjs';
-import { PrismaClient, RolUsuario } from '@prisma/client';
+        idMesa: mesas[1].idMesa,
+        idUsuario: salon.idUsuario,
+        inicio: new Date('2026-12-15T21:00:00'),
+        fin: new Date('2026-12-15T22:30:00'),
+        cantidadPersonas: 2,
+        estado: EstadoReserva.PENDIENTE,
+      },
+    });
 
-const prisma = new PrismaClient();
-
-async function main() {
-  const passwordHash = await bcrypt.hash('Admin123*', 10);
-
-  await prisma.usuario.upsert({
-    where: { correo: 'admin@mesaclick.local' },
-    update: {},
-    create: {
-      nombre: 'Administrador MesaClick',
-      correo: 'admin@mesaclick.local',
-      contrasenaHash: passwordHash,
-      rol: RolUsuario.ADMIN,
-    },
-  });
-
-  const mesas = [
-    { numero: 1, capacidad: 2 },
-    { numero: 2, capacidad: 2 },
-    { numero: 3, capacidad: 4 },
-    { numero: 4, capacidad: 4 },
-    { numero: 5, capacidad: 6 },
-    { numero: 6, capacidad: 8 },
-  ];
-
-  for (const mesa of mesas) {
-    await prisma.mesa.upsert({
-      where: { numero: mesa.numero },
-      update: {},
-      create: mesa,
+    await prisma.historial.createMany({
+      data: [
+        {
+          idReserva: r1.idReserva,
+          idUsuario: recepcion.idUsuario,
+          resultado: ResultadoHistorial.ASISTIO,
+          fechaRegistro: new Date('2026-12-12T19:05:00'),
+        },
+        {
+          idReserva: r2.idReserva,
+          idUsuario: recepcion.idUsuario,
+          resultado: ResultadoHistorial.NO_ASISTIO,
+          fechaRegistro: new Date('2026-12-12T20:20:00'),
+        },
+        {
+          idReserva: r3.idReserva,
+          idUsuario: salon.idUsuario,
+          resultado: ResultadoHistorial.ASISTIO,
+          fechaRegistro: new Date('2026-12-13T19:35:00'),
+        },
+      ],
     });
   }
 
-  console.log('Seed inicial de MesaClick completado.');
+  console.log(`Seed completado (admin id=${admin.idUsuario}).`);
 }
 
 main()

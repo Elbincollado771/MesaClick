@@ -9,87 +9,88 @@ datasource db {
 
 enum RolUsuario {
   ADMIN
-  EMPLEADO
-}
-
-enum EstadoMesa {
-  DISPONIBLE
-  RESERVADA
-  OCUPADA
+  PERSONAL
 }
 
 enum EstadoReserva {
   PENDIENTE
   CONFIRMADA
-  OCUPADA
-  COMPLETADA
   CANCELADA
-  NO_SHOW
+  OCUPADA
+  FINALIZADA
+  NO_ASISTIO
+}
+
+enum ResultadoHistorial {
+  ASISTIO
+  NO_ASISTIO
 }
 
 model Usuario {
-  idUsuario      Int         @id @default(autoincrement()) @map("id_usuario")
-  nombre         String      @db.VarChar(120)
-  correo         String      @unique @db.VarChar(150)
-  contrasenaHash String      @map("contrasena_hash") @db.VarChar(255)
-  rol            RolUsuario  @default(EMPLEADO)
-  creadoEn       DateTime    @default(now()) @map("creado_en")
-  historial      Historial[]
+  idUsuario    Int         @id @default(autoincrement()) @map("id_usuario")
+  nombre       String      @db.VarChar(100)
+  correo       String      @unique @db.VarChar(150)
+  passwordHash String      @map("password_hash") @db.VarChar(255)
+  rol          RolUsuario  @default(PERSONAL)
+  activo       Boolean     @default(true)
+  reservas     Reserva[]
+  historial    Historial[]
 
   @@map("usuarios")
 }
 
 model Cliente {
   idCliente Int       @id @default(autoincrement()) @map("id_cliente")
-  nombre    String    @db.VarChar(120)
-  telefono  String    @db.VarChar(30)
+  nombre    String    @db.VarChar(100)
+  telefono  String    @db.VarChar(20)
   correo    String    @unique @db.VarChar(150)
-  creadoEn  DateTime  @default(now()) @map("creado_en")
   reservas  Reserva[]
 
   @@map("clientes")
 }
 
 model Mesa {
-  idMesa    Int        @id @default(autoincrement()) @map("id_mesa")
-  numero    Int        @unique
+  idMesa    Int       @id @default(autoincrement()) @map("id_mesa")
+  numero    Int       @unique
   capacidad Int
-  estado    EstadoMesa @default(DISPONIBLE)
+  activa    Boolean   @default(true)
   reservas  Reserva[]
 
   @@map("mesas")
 }
 
 model Reserva {
-  idReserva         Int           @id @default(autoincrement()) @map("id_reserva")
-  idCliente         Int           @map("id_cliente")
-  idMesa            Int           @map("id_mesa")
-  fecha             DateTime      @db.Date
-  horaInicio        DateTime      @map("hora_inicio") @db.Time(0)
-  horaFin           DateTime      @map("hora_fin") @db.Time(0)
-  cantidadPersonas  Int           @map("cantidad_personas")
-  estado            EstadoReserva @default(PENDIENTE)
-  tokenConfirmacion String        @unique @default(uuid()) @map("token_confirmacion") @db.VarChar(64)
-  creadoEn          DateTime      @default(now()) @map("creado_en")
+  idReserva        Int           @id @default(autoincrement()) @map("id_reserva")
+  idCliente        Int           @map("id_cliente")
+  idMesa           Int           @map("id_mesa")
+  idUsuario        Int?          @map("id_usuario")
+  inicio           DateTime      @db.DateTime(0)
+  fin              DateTime      @db.DateTime(0)
+  cantidadPersonas Int           @map("cantidad_personas")
+  estado           EstadoReserva @default(PENDIENTE)
+  tokenHash        String?       @unique @map("token_hash") @db.Char(64)
+  tokenExpira      DateTime?     @map("token_expira") @db.DateTime(0)
 
-  cliente   Cliente     @relation(fields: [idCliente], references: [idCliente])
-  mesa      Mesa        @relation(fields: [idMesa], references: [idMesa])
-  historial Historial[]
+  cliente   Cliente    @relation(fields: [idCliente], references: [idCliente], onUpdate: Cascade, onDelete: Restrict)
+  mesa      Mesa       @relation(fields: [idMesa], references: [idMesa], onUpdate: Cascade, onDelete: Restrict)
+  usuario   Usuario?   @relation(fields: [idUsuario], references: [idUsuario], onUpdate: Cascade, onDelete: SetNull)
+  historial Historial?
 
-  @@index([idMesa, fecha, horaInicio])
+  @@index([idMesa, inicio, fin], map: "idx_reservas_mesa_horario")
+  @@index([idCliente], map: "idx_reservas_cliente")
+  @@index([estado], map: "idx_reservas_estado")
   @@map("reservas")
 }
 
 model Historial {
-  idHistorial Int      @id @default(autoincrement()) @map("id_historial")
-  idReserva   Int      @map("id_reserva")
-  idUsuario   Int?     @map("id_usuario")
-  accion      String   @db.VarChar(100)
-  detalle     String?  @db.VarChar(255)
-  fechaCambio DateTime @default(now()) @map("fecha_cambio")
+  idHistorial   Int                @id @default(autoincrement()) @map("id_historial")
+  idReserva     Int                @unique @map("id_reserva")
+  idUsuario     Int                @map("id_usuario")
+  resultado     ResultadoHistorial
+  fechaRegistro DateTime           @default(now()) @map("fecha_registro") @db.DateTime(0)
 
-  reserva Reserva  @relation(fields: [idReserva], references: [idReserva], onDelete: Cascade)
-  usuario Usuario? @relation(fields: [idUsuario], references: [idUsuario], onDelete: SetNull)
+  reserva Reserva @relation(fields: [idReserva], references: [idReserva], onUpdate: Cascade, onDelete: Cascade)
+  usuario Usuario @relation(fields: [idUsuario], references: [idUsuario], onUpdate: Cascade, onDelete: Restrict)
 
   @@map("historial")
 }
