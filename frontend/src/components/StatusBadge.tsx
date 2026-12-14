@@ -12,5 +12,10 @@ interface Props {
 
 // Indicador de estado de una mesa (libre, reservada u ocupada)
 export function StatusBadge({ estado }: Props) {
-  return <span className={`badge badge--${estado.toLowerCase()}`}>{etiquetas[estado]}</span>;
+  return (
+    <span className={`badge badge--${estado.toLowerCase()}`}>
+      <span className="badge__punto" />
+      {etiquetas[estado]}
+    </span>
+  );
 }

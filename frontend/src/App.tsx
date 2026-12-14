@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { StaffLayout } from './layouts/StaffLayout';
 import { BookingPage } from './pages/BookingPage';
@@ -9,24 +10,28 @@ import { HistoryPage } from './pages/HistoryPage';
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Flujo del comensal */}
-        <Route element={<PublicLayout />}>
-          <Route path="/reservar" element={<BookingPage />} />
-          <Route path="/reserva/confirmacion" element={<ConfirmPage />} />
-          <Route path="/login" element={<LoginPage />} />
-        </Route>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Área pública: lo único que ve el comensal */}
+          <Route element={<PublicLayout />}>
+            <Route path="/reservar" element={<BookingPage />} />
+            <Route path="/reserva/confirmacion" element={<ConfirmPage />} />
+          </Route>
 
-        {/* Flujo del personal */}
-        <Route element={<StaffLayout />}>
-          <Route path="/salon" element={<FloorMapPage />} />
-          <Route path="/historial" element={<HistoryPage />} />
-        </Route>
+          {/* Área del personal: dirección propia y protegida con inicio de sesión */}
+          <Route path="/admin">
+            <Route index element={<LoginPage />} />
+            <Route element={<StaffLayout />}>
+              <Route path="salon" element={<FloorMapPage />} />
+              <Route path="historial" element={<HistoryPage />} />
+            </Route>
+          </Route>
 
-        {/* Cualquier otra ruta lleva a la reserva */}
-        <Route path="*" element={<Navigate to="/reservar" replace />} />
-      </Routes>
-    </BrowserRouter>
+          {/* Cualquier otra dirección lleva a la reserva */}
+          <Route path="*" element={<Navigate to="/reservar" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

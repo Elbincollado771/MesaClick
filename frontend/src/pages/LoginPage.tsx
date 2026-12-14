@@ -1,14 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
+import { useAuth } from '../context/AuthContext';
 import { USUARIO_DEMO } from '../data/mockData';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { sesion, iniciarSesion } = useAuth();
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
+  const [verPassword, setVerPassword] = useState(false);
   const [errores, setErrores] = useState<{ correo?: string; password?: string; general?: string }>({});
+
+  // Si ya inició sesión, va directo al salón
+  if (sesion) return <Navigate to="/admin/salon" replace />;
 
   const ingresar = (e: FormEvent) => {
     e.preventDefault();
@@ -23,22 +29,38 @@ export function LoginPage() {
     }
 
     setErrores(nuevos);
-    if (Object.keys(nuevos).length === 0) navigate('/salon');
+    if (Object.keys(nuevos).length === 0) {
+      iniciarSesion(USUARIO_DEMO.nombre);
+      navigate('/admin/salon');
+    }
   };
 
   return (
-    <section className="card card--narrow">
-      <h1>Acceso del personal</h1>
-      <p className="muted">Inicia sesión para gestionar las reservas y el plano de mesas.</p>
+    <div className="login">
+      <div className="login__marca">
+        <span className="logo__icono logo__icono--grande">M</span>
+        <h2>MesaClick</h2>
+        <p>Panel del personal del restaurante</p>
+      </div>
 
-      <form onSubmit={ingresar} noValidate className="form">
-        <TextField etiqueta="Correo" name="correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} error={errores.correo} maxLength={150} />
-        <TextField etiqueta="Contraseña" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} error={errores.password} />
-        {errores.general && <p className="alert">{errores.general}</p>}
-        <Button type="submit">Ingresar</Button>
-      </form>
+      <section className="card login__card aparecer">
+        <h1>Iniciar sesión</h1>
+        <p className="muted">Gestiona las reservas y el plano de mesas.</p>
 
-      <p className="hint">Usuario de prueba: {USUARIO_DEMO.correo} / {USUARIO_DEMO.password}</p>
-    </section>
+        <form onSubmit={ingresar} noValidate className="form">
+          <TextField etiqueta="Correo" name="correo" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} error={errores.correo} maxLength={150} />
+          <div className="password">
+            <TextField etiqueta="Contraseña" name="password" type={verPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errores.password} />
+            <button type="button" className="password__ver" onClick={() => setVerPassword(!verPassword)}>
+              {verPassword ? 'Ocultar' : 'Ver'}
+            </button>
+          </div>
+          {errores.general && <p className="alert">{errores.general}</p>}
+          <Button type="submit" ancho>Ingresar</Button>
+        </form>
+
+        <p className="hint">Usuario de prueba: {USUARIO_DEMO.correo} / {USUARIO_DEMO.password}</p>
+      </section>
+    </div>
   );
 }

@@ -21,19 +21,12 @@ export interface Mesa {
   estado: EstadoMesa;
 }
 
-export interface Cliente {
-  idCliente: number;
-  nombre: string;
-  telefono: string;
-  correo: string;
-}
-
-export interface Reserva {
+// Reserva vigente de una mesa, como la mostrará el plano (RESERVAS + CLIENTES)
+export interface ReservaMesa {
   idReserva: number;
-  idCliente: number;
   idMesa: number;
-  inicio: string; // DATETIME en formato ISO
-  fin: string;
+  cliente: string;
+  hora: string;
   cantidadPersonas: number;
   estado: EstadoReserva;
 }
@@ -47,12 +40,16 @@ export interface RegistroHistorial {
   resultado: ResultadoAsistencia;
 }
 
-// Datos que captura el formulario de reserva del comensal
+// Datos que captura el formulario de reserva del comensal (CLIENTES + RESERVAS)
 export interface NuevaReserva {
   nombre: string;
   telefono: string;
   correo: string;
-  fecha: string;
+  fecha: string; // con la hora forma el campo "inicio" de RESERVAS
   hora: string;
   cantidadPersonas: number;
+}
+
+export interface ReservaConfirmada extends NuevaReserva {
+  codigo: string;
 }
