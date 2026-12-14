@@ -49,7 +49,7 @@ MesaClick utiliza una **arquitectura Cliente-Servidor en capas** organizada en u
 
 - **Capa Frontend (`frontend/`):** aplicación web SPA construida con React y TypeScript que atiende a dos perfiles: **Comensal** (`BookingPage`, `ConfirmPage`) y **Personal/Administrador** (`LoginPage`, `FloorMapPage`, `HistoryPage`). Se comunica mediante **API REST (HTTP/JSON)** y **WebSockets** para mantener sincronizado el plano de mesas sin recargar la pantalla.
 - **Capa Backend (`backend/`):** monolito modular en Node.js, Express y TypeScript. Organiza los dominios (`auth`, `customers`, `tables`, `reservations`, `history`, `notifications`) bajo el patrón de 3 capas **`routes → controller → service`**, complementado con middlewares de autenticación/errores, acceso tipado a datos mediante **Prisma ORM**, envío de correos vía **SMTP** y un servidor [**Socket.io**](http://socket.io/) (`realtime/socket.ts`) para eventos en vivo.
-- **Capa de Datos (`database/` + MySQL):** base de datos relacional en **MySQL** con 5 tablas principales (`USUARIOS`, `CLIENTES`, `MESAS`, `RESERVAS` e `HISTORIAL`), garantizando integridad referencial (`CLIENTES 1:N RESERVAS`, `MESAS 1:N RESERVAS` y `RESERVAS 1:N HISTORIAL`).
+- **Capa de Datos (`database/` + MySQL):** base de datos relacional en **MySQL 8** con 5 tablas principales (`USUARIOS`, `CLIENTES`, `MESAS`, `RESERVAS` e `HISTORIAL`), garantizando integridad referencial: `CLIENTES 1:N RESERVAS`, `MESAS 1:N RESERVAS`, `USUARIOS 1:N RESERVAS` (opcional, solo cuando el personal registra la reserva), `RESERVAS 1:0..1 HISTORIAL` y `USUARIOS 1:N HISTORIAL`.
 
 ### Diagrama de arquitectura
 
