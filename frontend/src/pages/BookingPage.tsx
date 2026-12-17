@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
+import { StateView } from '../components/StateView';
 import { Stepper } from '../components/Stepper';
 import { TextField } from '../components/TextField';
-import { horariosDisponibles, horariosLlenos } from '../data/mockData';
-import type { ReservaConfirmada } from '../types/mesaclick';
+import { api } from '../services/api';
+import type { Disponibilidad } from '../types/mesaclick';
 import { fechaLarga, proximosDias } from '../utils';
 
 type Datos = { nombre: string; telefono: string; correo: string };
@@ -14,7 +15,7 @@ type Errores = Partial<Record<keyof Datos, string>>;
 const PASOS = ['Personas y día', 'Hora', 'Tus datos'];
 const PERSONAS = [1, 2, 3, 4, 5, 6, 7, 8]; // la mesa más grande es de 8
 
-// Validaciones según el diccionario de datos (CLIENTES)
+// Validaciones según el diccionario de datos (CLIENTES). El backend las vuelve a validar.
 function validar(d: Datos): Errores {
   const e: Errores = {};
   if (!d.nombre.trim()) e.nombre = 'Escribe tu nombre.';
@@ -35,24 +36,60 @@ export function BookingPage() {
   const [hora, setHora] = useState<string | null>(null);
   const [datos, setDatos] = useState<Datos>({ nombre: '', telefono: '', correo: '' });
   const [errores, setErrores] = useState<Errores>({});
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
 
+  // Horarios reales desde GET /api/reservations/availability
+  const [disp, setDisp] = useState<Disponibilidad | null>(null);
+  const [cargandoDisp, setCargandoDisp] = useState(false);
+  const [errorDisp, setErrorDisp] = useState<string | null>(null);
+
+  const cargarDisponibilidad = async () => {
+    if (!fecha || !personas) return;
+    setCargandoDisp(true);
+    setErrorDisp(null);
+    try {
+      setDisp(await api.disponibilidad(fecha, personas));
+    } catch (err) {
+      setErrorDisp((err as Error).message);
+    } finally {
+      setCargandoDisp(false);
+    }
+  };
+
+  useEffect(() => {
+    if (paso === 2) cargarDisponibilidad();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, fecha, personas]);
+
+  const horarios = disp ? [...new Set([...disp.horariosDisponibles, ...disp.horariosLlenos])].sort() : [];
+  const lleno = (h: string) => !disp?.horariosDisponibles.includes(h);
   const puedeSeguir = (paso === 1 && personas && fecha) || (paso === 2 && hora);
 
-  const enviar = (e: FormEvent) => {
+  const enviar = async (e: FormEvent) => {
     e.preventDefault();
     const encontrados = validar(datos);
     setErrores(encontrados);
+    setErrorGeneral(null);
     if (Object.keys(encontrados).length > 0 || !personas || !fecha || !hora) return;
 
-    const reserva: ReservaConfirmada = {
-      ...datos,
-      fecha,
-      hora,
-      cantidadPersonas: personas,
-      codigo: `MC-${Math.floor(1000 + Math.random() * 9000)}`,
-    };
-    // Prototipo: aún no se envía al backend; se pasa a la confirmación
-    navigate('/reserva/confirmacion', { state: reserva });
+    // POST /api/reservations: guarda el cliente (CLIENTES) y la reserva (RESERVAS) con la mesa asignada
+    setEnviando(true);
+    try {
+      const reserva = await api.crearReserva({
+        nombre: datos.nombre.trim(),
+        telefono: datos.telefono.trim(),
+        correo: datos.correo.trim(),
+        fecha,
+        hora,
+        cantidadPersonas: personas,
+      });
+      navigate(`/reserva/confirmacion?codigo=${reserva.codigo}`, { state: reserva });
+    } catch (err) {
+      setErrorGeneral((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -71,7 +108,7 @@ export function BookingPage() {
             <h2>¿Cuántas personas?</h2>
             <div className="chips chips--personas">
               {PERSONAS.map((n) => (
-                <Chip key={n} activo={personas === n} onClick={() => setPersonas(n)}>{n}</Chip>
+                <Chip key={n} activo={personas === n} onClick={() => { setPersonas(n); setHora(null); }}>{n}</Chip>
               ))}
             </div>
 
@@ -91,19 +128,36 @@ export function BookingPage() {
         {paso === 2 && (
           <div className="paso" key="p2">
             <h2>Elige la hora</h2>
-            <p className="muted">Horarios para el {fecha && fechaLarga(fecha)}. Los tachados ya están llenos.</p>
-            <p className="grupo-titulo">Almuerzo</p>
-            <div className="chips chips--horas">
-              {horariosDisponibles.filter((h) => h < '17:00').map((h) => (
-                <Chip key={h} activo={hora === h} disabled={horariosLlenos.includes(h)} onClick={() => setHora(h)}>{h}</Chip>
-              ))}
-            </div>
-            <p className="grupo-titulo">Cena</p>
-            <div className="chips chips--horas">
-              {horariosDisponibles.filter((h) => h >= '17:00').map((h) => (
-                <Chip key={h} activo={hora === h} disabled={horariosLlenos.includes(h)} onClick={() => setHora(h)}>{h}</Chip>
-              ))}
-            </div>
+            <p className="muted">Horarios para el {fecha && fechaLarga(fecha).toLowerCase()}. Los tachados ya no tienen mesa disponible.</p>
+            {cargandoDisp && <StateView tipo="cargando" mensaje="Buscando horarios disponibles…" />}
+            {errorDisp && <StateView tipo="error" mensaje={errorDisp} onReintentar={cargarDisponibilidad} />}
+            {!cargandoDisp && !errorDisp && disp && disp.horariosDisponibles.length === 0 && (
+              <StateView tipo="vacio" mensaje="No quedan horarios disponibles para ese día. Prueba con otra fecha." />
+            )}
+            {!cargandoDisp && !errorDisp && disp && disp.horariosDisponibles.length > 0 && (
+              <>
+                {horarios.some((h) => h < '17:00') && (
+                  <>
+                    <p className="grupo-titulo">Almuerzo</p>
+                    <div className="chips chips--horas">
+                      {horarios.filter((h) => h < '17:00').map((h) => (
+                        <Chip key={h} activo={hora === h} disabled={lleno(h)} onClick={() => setHora(h)}>{h}</Chip>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {horarios.some((h) => h >= '17:00') && (
+                  <>
+                    <p className="grupo-titulo">Cena</p>
+                    <div className="chips chips--horas">
+                      {horarios.filter((h) => h >= '17:00').map((h) => (
+                        <Chip key={h} activo={hora === h} disabled={lleno(h)} onClick={() => setHora(h)}>{h}</Chip>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -115,7 +169,8 @@ export function BookingPage() {
               <TextField etiqueta="Teléfono" name="telefono" type="tel" autoComplete="tel" placeholder="809-555-0000" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} error={errores.telefono} maxLength={20} />
               <TextField etiqueta="Correo" name="correo" type="email" autoComplete="email" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} error={errores.correo} maxLength={150} />
             </div>
-            <p className="hint">Te enviaremos un enlace para confirmar o cancelar tu reserva.</p>
+            {errorGeneral && <p className="alert">{errorGeneral}</p>}
+            <p className="hint">Guarda tu código de reserva: con él puedes consultarla o cancelarla.</p>
           </form>
         )}
 
@@ -127,11 +182,11 @@ export function BookingPage() {
             {hora && <span>{hora}</span>}
           </div>
           <div className="booking__botones">
-            {paso > 1 && <Button variante="fantasma" onClick={() => setPaso(paso - 1)}>Atrás</Button>}
+            {paso > 1 && <Button variante="fantasma" onClick={() => { setPaso(paso - 1); setErrorGeneral(null); }} disabled={enviando}>Atrás</Button>}
             {paso < 3 ? (
               <Button disabled={!puedeSeguir} onClick={() => setPaso(paso + 1)}>Continuar</Button>
             ) : (
-              <Button type="submit" form="form-datos">Confirmar reserva</Button>
+              <Button type="submit" form="form-datos" disabled={enviando}>{enviando ? 'Guardando…' : 'Confirmar reserva'}</Button>
             )}
           </div>
         </div>

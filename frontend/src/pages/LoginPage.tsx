@@ -3,35 +3,37 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { useAuth } from '../context/AuthContext';
-import { USUARIO_DEMO } from '../data/mockData';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { sesion, iniciarSesion } = useAuth();
+  const { usuario, iniciarSesion } = useAuth();
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
   const [verPassword, setVerPassword] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<{ correo?: string; password?: string; general?: string }>({});
 
   // Si ya inició sesión, va directo al salón
-  if (sesion) return <Navigate to="/admin/salon" replace />;
+  if (usuario) return <Navigate to="/admin/salon" replace />;
 
-  const ingresar = (e: FormEvent) => {
+  const ingresar = async (e: FormEvent) => {
     e.preventDefault();
     const nuevos: typeof errores = {};
     if (!correo.trim()) nuevos.correo = 'Escribe tu correo.';
     else if (!/^\S+@\S+\.\S+$/.test(correo)) nuevos.correo = 'Correo no válido.';
     if (!password) nuevos.password = 'Escribe tu contraseña.';
-
-    // Prototipo: se compara con el usuario de prueba. Luego se valida en el backend con JWT.
-    if (!nuevos.correo && !nuevos.password && (correo !== USUARIO_DEMO.correo || password !== USUARIO_DEMO.password)) {
-      nuevos.general = 'Correo o contraseña incorrectos.';
-    }
-
     setErrores(nuevos);
-    if (Object.keys(nuevos).length === 0) {
-      iniciarSesion(USUARIO_DEMO.nombre);
+    if (Object.keys(nuevos).length > 0) return;
+
+    // POST /api/auth/login: el backend valida contra USUARIOS con bcrypt y devuelve el token JWT
+    setEnviando(true);
+    try {
+      await iniciarSesion(correo.trim(), password);
       navigate('/admin/salon');
+    } catch (err) {
+      setErrores({ general: (err as Error).message });
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -56,10 +58,10 @@ export function LoginPage() {
             </button>
           </div>
           {errores.general && <p className="alert">{errores.general}</p>}
-          <Button type="submit" ancho>Ingresar</Button>
+          <Button type="submit" ancho disabled={enviando}>{enviando ? 'Ingresando…' : 'Ingresar'}</Button>
         </form>
 
-        <p className="hint">Usuario de prueba: {USUARIO_DEMO.correo} / {USUARIO_DEMO.password}</p>
+        {import.meta.env.DEV && <p className="hint">Usuario de prueba: admin@mesaclick.do / mesaclick123</p>}
       </section>
     </div>
   );

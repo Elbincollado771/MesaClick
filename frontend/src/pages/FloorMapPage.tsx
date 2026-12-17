@@ -1,11 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
+import { StateView } from '../components/StateView';
 import { StatusBadge } from '../components/StatusBadge';
 import { TableCard } from '../components/TableCard';
 import { Toast } from '../components/Toast';
-import { mesasDemo, reservasDemo } from '../data/mockData';
-import type { EstadoMesa, Mesa } from '../types/mesaclick';
+import { api } from '../services/api';
+import type { AccionReserva, EstadoMesa, Mesa } from '../types/mesaclick';
 
 type Filtro = 'TODAS' | EstadoMesa;
 
@@ -16,31 +17,86 @@ const FILTROS: { valor: Filtro; texto: string }[] = [
   { valor: 'OCUPADA', texto: 'Ocupadas' },
 ];
 
+const REFRESCO_MS = 15000; // mientras llega el tiempo real (Socket.IO, Semana 6), el plano se actualiza solo
+
 export function FloorMapPage() {
-  const [mesas, setMesas] = useState<Mesa[]>(mesasDemo);
+  const [mesas, setMesas] = useState<Mesa[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [seleccionId, setSeleccionId] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('TODAS');
   const [aviso, setAviso] = useState<string | null>(null);
+  const [procesando, setProcesando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
-  const seleccion = mesas.find((m) => m.idMesa === seleccionId) ?? null;
-  const reserva = seleccion ? reservasDemo.find((r) => r.idMesa === seleccion.idMesa) : undefined;
-  const contar = (estado: EstadoMesa) => mesas.filter((m) => m.estado === estado).length;
-  const ocupacion = Math.round((contar('OCUPADA') / mesas.length) * 100);
+  // GET /api/tables — mesas con su estado calculado y la reserva vigente
+  const cargar = useCallback(async (silencioso = false) => {
+    if (!silencioso) setCargando(true);
+    try {
+      setMesas(await api.mesas());
+      setError(null);
+    } catch (err) {
+      if (!silencioso) setError((err as Error).message);
+    } finally {
+      if (!silencioso) setCargando(false);
+    }
+  }, []);
 
-  // Prototipo: cambia el estado en pantalla. Luego se enviará por Socket.IO a todos los dispositivos.
-  const cambiarEstado = (estado: EstadoMesa, mensaje: string) => {
-    if (!seleccion) return;
-    setMesas(mesas.map((m) => (m.idMesa === seleccion.idMesa ? { ...m, estado } : m)));
-    setAviso(mensaje);
+  useEffect(() => {
+    cargar();
+    const id = setInterval(() => cargar(true), REFRESCO_MS);
+    return () => clearInterval(id);
+  }, [cargar]);
+
+  const seleccion = mesas.find((m) => m.idMesa === seleccionId) ?? null;
+  const reserva = seleccion?.reservaVigente ?? null;
+  const contar = (estado: EstadoMesa) => mesas.filter((m) => m.estado === estado).length;
+  const ocupacion = mesas.length ? Math.round((contar('OCUPADA') / mesas.length) * 100) : 0;
+
+  // Ejecuta una acción del personal y vuelve a leer el plano desde la BD
+  const ejecutar = async (accion: () => Promise<unknown>, mensaje: string) => {
+    setProcesando(true);
+    setErrorAccion(null);
+    try {
+      await accion();
+      await cargar(true);
+      setAviso(mensaje);
+    } catch (err) {
+      setErrorAccion((err as Error).message);
+    } finally {
+      setProcesando(false);
+    }
   };
+
+  const cambiarEstado = (accion: AccionReserva, mensaje: string) => {
+    if (!reserva) return;
+    ejecutar(() => api.cambiarEstado(reserva.idReserva, accion), mensaje);
+  };
+
+  const sentar = () => {
+    if (!seleccion) return;
+    ejecutar(() => api.sentarClientes(seleccion.idMesa, seleccion.capacidad), `Mesa ${seleccion.numero} ocupada`);
+  };
+
+  const seleccionar = (m: Mesa) => {
+    setSeleccionId(m.idMesa);
+    setErrorAccion(null);
+  };
+
+  if (cargando) return <StateView tipo="cargando" mensaje="Cargando el plano del salón…" />;
+  if (error) return <StateView tipo="error" mensaje={error} onReintentar={() => cargar()} />;
+  if (mesas.length === 0) return <StateView tipo="vacio" mensaje="No hay mesas activas registradas." />;
 
   return (
     <section className="salon-pagina">
       <div className="page__head">
         <div>
           <h1>Plano del salón</h1>
-          <p className="muted"><span className="en-vivo" /> En vivo · toca una mesa para gestionarla</p>
+          <p className="muted">
+            <span className="en-vivo" /> Datos reales · se actualiza cada 15 s ·{' '}
+            <button type="button" className="enlace" onClick={() => cargar(true)}>Actualizar ahora</button>
+          </p>
         </div>
         <div className="ocupacion">
           <div className="ocupacion__texto"><strong>{ocupacion}%</strong><small>ocupación</small></div>
@@ -66,7 +122,7 @@ export function FloorMapPage() {
                 mesa={mesa}
                 seleccionada={seleccionId === mesa.idMesa}
                 atenuada={filtro !== 'TODAS' && mesa.estado !== filtro}
-                onSelect={(m) => setSeleccionId(m.idMesa)}
+                onSelect={seleccionar}
               />
             ))}
           </div>
@@ -87,26 +143,28 @@ export function FloorMapPage() {
               <div className="detalle__fila"><span>Capacidad</span><strong>{seleccion.capacidad} personas</strong></div>
               <div className="detalle__fila"><span>Estado</span><StatusBadge estado={seleccion.estado} /></div>
 
-              {reserva && seleccion.estado !== 'LIBRE' && (
+              {reserva && (
                 <div className="detalle__reserva">
                   <small>Reserva #{reserva.idReserva}</small>
                   <strong>{reserva.cliente}</strong>
-                  <span>{reserva.hora} · {reserva.cantidadPersonas} personas</span>
+                  <span>{reserva.fecha} · {reserva.hora} · {reserva.cantidadPersonas} personas</span>
                 </div>
               )}
 
+              {errorAccion && <p className="alert detalle__error">{errorAccion}</p>}
+
               <div className="detalle__acciones">
                 {seleccion.estado === 'LIBRE' && (
-                  <Button ancho onClick={() => cambiarEstado('OCUPADA', `Mesa ${seleccion.numero} ocupada`)}>Sentar clientes</Button>
+                  <Button ancho onClick={sentar} disabled={procesando}>Sentar clientes</Button>
                 )}
-                {seleccion.estado === 'RESERVADA' && (
+                {seleccion.estado === 'RESERVADA' && reserva && (
                   <>
-                    <Button ancho onClick={() => cambiarEstado('OCUPADA', 'Llegada registrada')}>Registrar llegada</Button>
-                    <Button ancho variante="secundario" onClick={() => cambiarEstado('LIBRE', 'Inasistencia registrada')}>No se presentó</Button>
+                    <Button ancho onClick={() => cambiarEstado('LLEGADA', 'Llegada registrada')} disabled={procesando}>Registrar llegada</Button>
+                    <Button ancho variante="secundario" onClick={() => cambiarEstado('NO_ASISTIO', 'Inasistencia registrada')} disabled={procesando}>No se presentó</Button>
                   </>
                 )}
-                {seleccion.estado === 'OCUPADA' && (
-                  <Button ancho variante="secundario" onClick={() => cambiarEstado('LIBRE', `Mesa ${seleccion.numero} liberada`)}>Liberar mesa</Button>
+                {seleccion.estado === 'OCUPADA' && reserva && (
+                  <Button ancho variante="secundario" onClick={() => cambiarEstado('LIBERAR', `Mesa ${seleccion.numero} liberada`)} disabled={procesando}>Liberar mesa</Button>
                 )}
               </div>
             </>
