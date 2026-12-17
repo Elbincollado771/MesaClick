@@ -1,6 +1,8 @@
 import { Router } from 'express';
-import { getTablesStatus } from './tables.controller';
+import { authMiddleware } from '../../middlewares/auth.middleware';
+import { getTables, occupyTable } from './tables.controller';
 
 export const tablesRouter = Router();
 
-tablesRouter.get('/', getTablesStatus);
+tablesRouter.get('/', authMiddleware, getTables);
+tablesRouter.post('/:id/ocupar', authMiddleware, occupyTable);

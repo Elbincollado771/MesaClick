@@ -1,10 +1,10 @@
 USE mesaclick;
 
 INSERT INTO usuarios (id_usuario, nombre, correo, password_hash, rol, activo) VALUES
-  (1, 'Elbin Collado',   'admin@mesaclick.do',     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'ADMIN',    TRUE),
-  (2, 'María Rodríguez', 'recepcion@mesaclick.do', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'PERSONAL', TRUE),
-  (3, 'Carlos Santana',  'salon@mesaclick.do',     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'PERSONAL', TRUE)
-ON DUPLICATE KEY UPDATE nombre = VALUES(nombre);
+  (1, 'Elbin Collado',   'admin@mesaclick.do',     '$2b$10$gcdKnHAVztYKVejfnwAF4O45Bz4zBjeSMP6u8GjKUKlTAIH6RZFBe', 'ADMIN',    TRUE),
+  (2, 'María Rodríguez', 'recepcion@mesaclick.do', '$2b$10$gcdKnHAVztYKVejfnwAF4O45Bz4zBjeSMP6u8GjKUKlTAIH6RZFBe', 'PERSONAL', TRUE),
+  (3, 'Carlos Santana',  'salon@mesaclick.do',     '$2b$10$gcdKnHAVztYKVejfnwAF4O45Bz4zBjeSMP6u8GjKUKlTAIH6RZFBe', 'PERSONAL', TRUE)
+ON DUPLICATE KEY UPDATE nombre = VALUES(nombre), password_hash = VALUES(password_hash);
 
 INSERT INTO clientes (id_cliente, nombre, telefono, correo) VALUES
   (1, 'Ana Martínez',   '809-555-0101', 'ana.martinez@correo.com'),

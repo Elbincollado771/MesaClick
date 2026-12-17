@@ -1,6 +1,8 @@
 import { Router } from 'express';
-import { getAuthStatus } from './auth.controller';
+import { authMiddleware } from '../../middlewares/auth.middleware';
+import { login, me } from './auth.controller';
 
 export const authRouter = Router();
 
-authRouter.get('/', getAuthStatus);
+authRouter.post('/login', login);
+authRouter.get('/me', authMiddleware, me);

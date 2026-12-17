@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { getHistoryStatus } from './history.controller';
+import { authMiddleware } from '../../middlewares/auth.middleware';
+import { getHistory } from './history.controller';
 
 export const historyRouter = Router();
 
-historyRouter.get('/', getHistoryStatus);
+historyRouter.get('/', authMiddleware, getHistory);
