@@ -7,6 +7,8 @@ import { ConfirmPage } from './pages/ConfirmPage';
 import { LoginPage } from './pages/LoginPage';
 import { FloorMapPage } from './pages/FloorMapPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { ManagementPage } from './pages/ManagementPage';
+import { ReservationsPage } from './pages/ReservationsPage';
 
 export function App() {
   return (
@@ -24,7 +26,9 @@ export function App() {
             <Route index element={<LoginPage />} />
             <Route element={<StaffLayout />}>
               <Route path="salon" element={<FloorMapPage />} />
+              <Route path="reservas" element={<ReservationsPage />} />
               <Route path="historial" element={<HistoryPage />} />
+              <Route path="gestion" element={<ManagementPage />} />
             </Route>
           </Route>
 

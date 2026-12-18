@@ -1,19 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/Button';
+import { EstadoReservaPill } from '../components/EstadoReservaPill';
 import { StateView } from '../components/StateView';
 import { api } from '../services/api';
-import type { EstadoReserva, Reserva } from '../types/mesaclick';
+import type { Reserva } from '../types/mesaclick';
 import { fechaLarga } from '../utils';
-
-const ETIQUETA_ESTADO: Record<EstadoReserva, { texto: string; clase: string }> = {
-  PENDIENTE: { texto: 'Pendiente', clase: 'pildora--pendiente' },
-  CONFIRMADA: { texto: 'Confirmada', clase: 'pildora--ok' },
-  CANCELADA: { texto: 'Cancelada', clase: 'pildora--no' },
-  OCUPADA: { texto: 'En curso', clase: 'pildora--ok' },
-  FINALIZADA: { texto: 'Finalizada', clase: 'pildora--ok' },
-  NO_ASISTIO: { texto: 'No asistió', clase: 'pildora--no' },
-};
 
 export function ConfirmPage() {
   const navigate = useNavigate();
@@ -88,7 +80,6 @@ export function ConfirmPage() {
     );
   }
 
-  const estado = ETIQUETA_ESTADO[reserva.estado];
   const sePuedeCancelar = reserva.estado === 'PENDIENTE' || reserva.estado === 'CONFIRMADA';
 
   return (
@@ -107,7 +98,7 @@ export function ConfirmPage() {
           <div><dt>Hora</dt><dd>{reserva.hora}</dd></div>
           <div><dt>Personas</dt><dd>{reserva.cantidadPersonas}</dd></div>
           <div><dt>Mesa asignada</dt><dd>{reserva.mesa ? `Mesa ${reserva.mesa.numero}` : 'Por asignar'}</dd></div>
-          <div><dt>Estado</dt><dd><span className={`pildora ${estado.clase}`}>{estado.texto}</span></dd></div>
+          <div><dt>Estado</dt><dd><EstadoReservaPill estado={reserva.estado} /></dd></div>
         </dl>
       </div>
 

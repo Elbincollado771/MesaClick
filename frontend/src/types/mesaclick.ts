@@ -78,3 +78,41 @@ export interface Disponibilidad {
 }
 
 export type AccionReserva = 'LLEGADA' | 'NO_ASISTIO' | 'LIBERAR';
+
+// ===== Consola del personal y administración (HU-04, HU-05 y HU-06) =====
+// Contratos propuestos al backend; mientras no existan, services/consola.ts usa datos de ejemplo.
+
+// Reserva tal como se lista en la consola: la de la API más quién la registró
+export interface ReservaConsola extends Reserva {
+  registradoPor: string | null; // nulo si el comensal reservó desde la web
+}
+
+// Lo que el personal puede cambiar de una reserva existente
+export interface CambiosReserva {
+  fecha: string;
+  hora: string;
+  cantidadPersonas: number;
+}
+
+export interface NuevaMesa {
+  numero: number;
+  capacidad: number;
+}
+
+export interface MesaConfig extends NuevaMesa {
+  idMesa: number;
+  activa: boolean;
+}
+
+export interface UsuarioGestion extends Usuario {
+  activo: boolean;
+}
+
+export interface NuevoUsuario {
+  nombre: string;
+  correo: string;
+  rol: RolUsuario;
+  password: string;
+}
+
+export type CambiosUsuario = Pick<Usuario, 'nombre' | 'correo' | 'rol'>;

@@ -16,7 +16,7 @@ export function StaffLayout() {
 
   return (
     <div className="shell shell--panel">
-      <Header modo="personal" usuario={usuario.nombre} onLogout={salir} />
+      <Header modo="personal" usuario={usuario.nombre} rol={usuario.rol} onLogout={salir} />
       <main className="page">
         <Outlet />
       </main>

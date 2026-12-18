@@ -1,8 +1,10 @@
 import { Link, NavLink } from 'react-router-dom';
+import type { RolUsuario } from '../types/mesaclick';
 
 interface Props {
   modo: 'comensal' | 'personal';
   usuario?: string;
+  rol?: RolUsuario;
   onLogout?: () => void;
 }
 
@@ -16,7 +18,7 @@ function Logo({ to }: { to: string }) {
 }
 
 // Barra superior (AppBar). El comensal no ve ningún enlace al área del personal.
-export function Header({ modo, usuario, onLogout }: Props) {
+export function Header({ modo, usuario, rol, onLogout }: Props) {
   if (modo === 'comensal') {
     return (
       <header className="header">
@@ -38,9 +40,18 @@ export function Header({ modo, usuario, onLogout }: Props) {
         <NavLink to="/admin/salon" className="tabs__item">
           <span className="tabs__icono">▦</span>Salón
         </NavLink>
+        <NavLink to="/admin/reservas" className="tabs__item">
+          <span className="tabs__icono">✎</span>Reservas
+        </NavLink>
         <NavLink to="/admin/historial" className="tabs__item">
           <span className="tabs__icono">☰</span>Historial
         </NavLink>
+        {/* Solo el administrador configura mesas y usuarios */}
+        {rol === 'ADMIN' && (
+          <NavLink to="/admin/gestion" className="tabs__item">
+            <span className="tabs__icono">⚙</span>Gestión
+          </NavLink>
+        )}
       </nav>
 
       <div className="header__usuario">

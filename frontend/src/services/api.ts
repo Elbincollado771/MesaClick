@@ -36,7 +36,7 @@ export function registrarSesionExpirada(fn: (() => void) | null) {
   alExpirarSesion = fn;
 }
 
-async function pedir<T>(ruta: string, opciones: RequestInit = {}, conToken = false): Promise<T> {
+export async function pedir<T>(ruta: string, opciones: RequestInit = {}, conToken = false): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (conToken) {
     const token = leerToken();

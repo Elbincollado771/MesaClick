@@ -8,24 +8,10 @@ import { TextField } from '../components/TextField';
 import { api } from '../services/api';
 import type { Disponibilidad } from '../types/mesaclick';
 import { fechaLarga, proximosDias } from '../utils';
-
-type Datos = { nombre: string; telefono: string; correo: string };
-type Errores = Partial<Record<keyof Datos, string>>;
+import { validarCliente as validar, type DatosCliente as Datos, type ErroresCliente as Errores } from '../validaciones';
 
 const PASOS = ['Personas y día', 'Hora', 'Tus datos'];
 const PERSONAS = [1, 2, 3, 4, 5, 6, 7, 8]; // la mesa más grande es de 8
-
-// Validaciones según el diccionario de datos (CLIENTES). El backend las vuelve a validar.
-function validar(d: Datos): Errores {
-  const e: Errores = {};
-  if (!d.nombre.trim()) e.nombre = 'Escribe tu nombre.';
-  else if (d.nombre.length > 100) e.nombre = 'Máximo 100 caracteres.';
-  if (!d.telefono.trim()) e.telefono = 'Escribe un teléfono de contacto.';
-  else if (!/^[0-9+\-\s()]{7,20}$/.test(d.telefono)) e.telefono = 'Teléfono no válido (7 a 20 caracteres).';
-  if (!d.correo.trim()) e.correo = 'Escribe tu correo.';
-  else if (d.correo.length > 150 || !/^\S+@\S+\.\S+$/.test(d.correo)) e.correo = 'Correo no válido.';
-  return e;
-}
 
 export function BookingPage() {
   const navigate = useNavigate();

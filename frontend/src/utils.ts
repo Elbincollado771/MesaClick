@@ -24,3 +24,11 @@ export function fechaLarga(iso: string) {
   const texto = new Date(a, m - 1, d).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
+
+// Horarios de reserva: los mismos que HORARIOS_BASE en backend/src/utils/date.ts
+export const HORARIOS = [
+  '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
+  '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
+];
+
+export const hoyISO = () => aISO(new Date());
