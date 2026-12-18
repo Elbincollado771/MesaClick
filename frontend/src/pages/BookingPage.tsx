@@ -63,7 +63,9 @@ export function BookingPage() {
   }, [paso, fecha, personas]);
 
   const horarios = disp ? [...new Set([...disp.horariosDisponibles, ...disp.horariosLlenos])].sort() : [];
-  const lleno = (h: string) => !disp?.horariosDisponibles.includes(h);
+  // El backend envía todos los horarios en horariosDisponibles y marca los ocupados (o ya pasados) en horariosLlenos
+  const lleno = (h: string) => disp?.horariosLlenos.includes(h) ?? false;
+  const hayLibres = horarios.some((h) => !lleno(h));
   const puedeSeguir = (paso === 1 && personas && fecha) || (paso === 2 && hora);
 
   const enviar = async (e: FormEvent) => {
@@ -131,10 +133,10 @@ export function BookingPage() {
             <p className="muted">Horarios para el {fecha && fechaLarga(fecha).toLowerCase()}. Los tachados ya no tienen mesa disponible.</p>
             {cargandoDisp && <StateView tipo="cargando" mensaje="Buscando horarios disponibles…" />}
             {errorDisp && <StateView tipo="error" mensaje={errorDisp} onReintentar={cargarDisponibilidad} />}
-            {!cargandoDisp && !errorDisp && disp && disp.horariosDisponibles.length === 0 && (
+            {!cargandoDisp && !errorDisp && disp && !hayLibres && (
               <StateView tipo="vacio" mensaje="No quedan horarios disponibles para ese día. Prueba con otra fecha." />
             )}
-            {!cargandoDisp && !errorDisp && disp && disp.horariosDisponibles.length > 0 && (
+            {!cargandoDisp && !errorDisp && disp && hayLibres && (
               <>
                 {horarios.some((h) => h < '17:00') && (
                   <>
