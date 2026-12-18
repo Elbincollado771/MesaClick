@@ -28,22 +28,24 @@ export function ConfirmPage() {
   const [cancelando, setCancelando] = useState(false);
   const [errorCancelar, setErrorCancelar] = useState<string | null>(null);
 
-  // GET /api/reservations/:codigo — permite recargar la página o volver con el enlace
-  const cargar = async () => {
+  // GET /api/reservations/:codigo — permite recargar la página o volver con el enlace.
+  // Si ya hay datos de la navegación se muestran al instante y se actualizan en silencio,
+  // porque el historial del navegador conserva ese estado aunque la reserva cambie (p. ej. al cancelarla).
+  const cargar = async (silencioso = false) => {
     if (!codigo) return;
-    setCargando(true);
+    if (!silencioso) setCargando(true);
     setError(null);
     try {
       setReserva(await api.obtenerReserva(codigo));
     } catch (err) {
-      setError((err as Error).message);
+      if (!silencioso) setError((err as Error).message);
     } finally {
-      setCargando(false);
+      if (!silencioso) setCargando(false);
     }
   };
 
   useEffect(() => {
-    if (!estadoNav && codigo) cargar();
+    if (codigo) cargar(Boolean(estadoNav));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codigo]);
 
@@ -63,7 +65,7 @@ export function ConfirmPage() {
   };
 
   if (cargando) return <section className="card ticket"><StateView tipo="cargando" mensaje="Buscando tu reserva…" /></section>;
-  if (error) return <section className="card ticket"><StateView tipo="error" mensaje={error} onReintentar={cargar} /></section>;
+  if (error) return <section className="card ticket"><StateView tipo="error" mensaje={error} onReintentar={() => cargar()} /></section>;
 
   if (!reserva) {
     return (
