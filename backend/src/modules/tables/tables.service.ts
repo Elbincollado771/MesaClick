@@ -1,5 +1,6 @@
-import { EstadoReserva, ResultadoHistorial } from '@prisma/client';
+import { EstadoReserva, Prisma, ResultadoHistorial } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { emitTableStatusUpdate } from '../../realtime/socket';
 import { AppError } from '../../utils/app-error';
 import {
   RESERVATION_DURATION_MINUTES,
@@ -12,6 +13,13 @@ import {
 } from '../../utils/date';
 
 export type EstadoMesaCalculado = 'LIBRE' | 'RESERVADA' | 'OCUPADA';
+
+const MESA_CONFIG_SELECT = {
+  idMesa: true,
+  numero: true,
+  capacidad: true,
+  activa: true,
+} as const;
 
 export class TablesService {
   async listTablesWithStatus(fechaFiltro?: string) {
@@ -97,6 +105,135 @@ export class TablesService {
     });
   }
 
+  // Lista todas las mesas (activas e inactivas) para la pantalla de Gestión (ADMIN)
+  async listTablesConfig() {
+    return prisma.mesa.findMany({
+      select: MESA_CONFIG_SELECT,
+      orderBy: { numero: 'asc' },
+    });
+  }
+
+  async createTable(body: Record<string, unknown>) {
+    const numero = Number(body?.numero);
+    const capacidad = Number(body?.capacidad);
+
+    if (!Number.isInteger(numero) || numero <= 0) {
+      throw new AppError(
+        400,
+        'El número de mesa debe ser un entero mayor que cero.',
+      );
+    }
+    if (!Number.isInteger(capacidad) || capacidad <= 0 || capacidad > 20) {
+      throw new AppError(
+        400,
+        'La capacidad debe ser un entero entre 1 y 20 personas.',
+      );
+    }
+
+    const existente = await prisma.mesa.findUnique({ where: { numero } });
+    if (existente) {
+      throw new AppError(409, `Ya existe la mesa ${numero}.`);
+    }
+
+    const creada = await prisma.mesa.create({
+      data: { numero, capacidad, activa: true },
+      select: MESA_CONFIG_SELECT,
+    });
+
+    emitTableStatusUpdate({ idMesa: creada.idMesa, estado: 'LIBRE' });
+    return creada;
+  }
+
+  async updateTable(idMesa: number, body: Record<string, unknown>) {
+    if (!Number.isInteger(idMesa) || idMesa <= 0) {
+      throw new AppError(400, 'Identificador de mesa no válido.');
+    }
+
+    const actual = await prisma.mesa.findUnique({ where: { idMesa } });
+    if (!actual) {
+      throw new AppError(404, 'Mesa no encontrada.');
+    }
+
+    const data: Prisma.MesaUpdateInput = {};
+
+    if (body?.numero !== undefined) {
+      const numero = Number(body.numero);
+      if (!Number.isInteger(numero) || numero <= 0) {
+        throw new AppError(
+          400,
+          'El número de mesa debe ser un entero mayor que cero.',
+        );
+      }
+      if (numero !== actual.numero) {
+        const duplicada = await prisma.mesa.findUnique({ where: { numero } });
+        if (duplicada) {
+          throw new AppError(409, `Ya existe la mesa ${numero}.`);
+        }
+      }
+      data.numero = numero;
+    }
+
+    if (body?.capacidad !== undefined) {
+      const capacidad = Number(body.capacidad);
+      if (!Number.isInteger(capacidad) || capacidad <= 0 || capacidad > 20) {
+        throw new AppError(
+          400,
+          'La capacidad debe ser un entero entre 1 y 20 personas.',
+        );
+      }
+      data.capacidad = capacidad;
+    }
+
+    if (body?.activa !== undefined) {
+      if (typeof body.activa !== 'boolean') {
+        throw new AppError(400, 'El campo activa debe ser booleano.');
+      }
+      if (body.activa === false) {
+        const tienePendientes = await prisma.reserva.findFirst({
+          where: {
+            idMesa,
+            estado: {
+              in: [
+                EstadoReserva.PENDIENTE,
+                EstadoReserva.CONFIRMADA,
+                EstadoReserva.OCUPADA,
+              ],
+            },
+          },
+          select: { idReserva: true },
+        });
+
+        if (tienePendientes) {
+          throw new AppError(
+            409,
+            'La mesa tiene reservas pendientes u ocupadas. Reasígnalas o cancélalas antes de desactivarla.',
+          );
+        }
+      }
+      data.activa = body.activa;
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new AppError(
+        400,
+        'Debes enviar al menos un campo para actualizar.',
+      );
+    }
+
+    const actualizada = await prisma.mesa.update({
+      where: { idMesa },
+      data,
+      select: MESA_CONFIG_SELECT,
+    });
+
+    emitTableStatusUpdate({
+      idMesa: actualizada.idMesa,
+      estado: actualizada.activa ? 'LIBRE' : 'INACTIVA',
+    });
+
+    return actualizada;
+  }
+
   // Soporta el botón "Sentar clientes" en una mesa LIBRE
   async occupyWalkInTable(
     idMesa: number,
@@ -110,7 +247,7 @@ export class TablesService {
     const ahora = nowRDAsUTC();
     const fin = addMinutes(ahora, RESERVATION_DURATION_MINUTES);
 
-    return prisma.$transaction(async (tx) => {
+    const resultado = await prisma.$transaction(async (tx) => {
       const mesa = await tx.mesa.findUnique({ where: { idMesa } });
       if (!mesa || !mesa.activa) {
         throw new AppError(404, 'Mesa no encontrada o inactiva.');
@@ -198,5 +335,8 @@ export class TablesService {
         idReserva: reserva.idReserva,
       };
     });
+
+    emitTableStatusUpdate({ idMesa: resultado.idMesa, estado: 'OCUPADA' });
+    return resultado;
   }
 }

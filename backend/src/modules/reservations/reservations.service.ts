@@ -5,8 +5,10 @@ import {
   Mesa,
   Reserva,
   ResultadoHistorial,
+  Usuario,
 } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { emitTableStatusUpdate } from '../../realtime/socket';
 import { AppError } from '../../utils/app-error';
 import {
   HORARIOS_BASE,
@@ -20,7 +22,17 @@ import {
   startOfDayUTC,
 } from '../../utils/date';
 
-type ReservaConRelaciones = Reserva & { cliente: Cliente; mesa: Mesa };
+type ReservaConRelaciones = Reserva & {
+  cliente: Cliente;
+  mesa: Mesa;
+  usuario?: Usuario | null;
+};
+
+const RESERVA_INCLUDE = {
+  cliente: true,
+  mesa: true,
+  usuario: true,
+} as const;
 
 function parseReservaId(raw: string): number {
   const limpio = raw
@@ -49,6 +61,7 @@ function toReservaDTO(r: ReservaConRelaciones) {
     hora: formatHoraUTC(r.inicio),
     cantidadPersonas: r.cantidadPersonas,
     estado: r.estado,
+    registradoPor: r.usuario?.nombre ?? null,
     mesa: {
       idMesa: r.mesa.idMesa,
       numero: r.mesa.numero,
@@ -58,6 +71,26 @@ function toReservaDTO(r: ReservaConRelaciones) {
 }
 
 export class ReservationsService {
+  async listByDate(fechaRaw?: unknown) {
+    const fecha =
+      typeof fechaRaw === 'string' && fechaRaw.trim()
+        ? fechaRaw.trim()
+        : formatFechaUTC(nowRDAsUTC());
+
+    const diaInicio = startOfDayUTC(fecha);
+    const diaFin = endOfDayUTC(fecha);
+
+    const reservas = await prisma.reserva.findMany({
+      where: {
+        inicio: { gte: diaInicio, lte: diaFin },
+      },
+      include: RESERVA_INCLUDE,
+      orderBy: { inicio: 'asc' },
+    });
+
+    return reservas.map(toReservaDTO);
+  }
+
   async getAvailability(fechaRaw: unknown, personasRaw: unknown) {
     const fecha = typeof fechaRaw === 'string' ? fechaRaw.trim() : '';
     const personas = Number(personasRaw);
@@ -139,7 +172,10 @@ export class ReservationsService {
     };
   }
 
-  async createReservation(body: Record<string, unknown>) {
+  async createReservation(
+    body: Record<string, unknown>,
+    idUsuario: number | null = null,
+  ) {
     const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
     const telefono =
       typeof body?.telefono === 'string' ? body.telefono.trim() : '';
@@ -236,6 +272,7 @@ export class ReservationsService {
         data: {
           idCliente: cliente.idCliente,
           idMesa: mesaAsignada.idMesa,
+          idUsuario,
           inicio,
           fin,
           cantidadPersonas,
@@ -243,18 +280,124 @@ export class ReservationsService {
           tokenHash,
           tokenExpira: inicio,
         },
-        include: { cliente: true, mesa: true },
+        include: RESERVA_INCLUDE,
       });
     });
 
+    emitTableStatusUpdate({ idMesa: creada.idMesa, estado: 'RESERVADA' });
     return toReservaDTO(creada);
+  }
+
+  async updateReservation(idParam: string, body: Record<string, unknown>) {
+    const idReserva = parseReservaId(idParam);
+    const fecha = typeof body?.fecha === 'string' ? body.fecha.trim() : '';
+    const hora = typeof body?.hora === 'string' ? body.hora.trim() : '';
+    const cantidadPersonas = Number(body?.cantidadPersonas);
+
+    if (!Number.isInteger(cantidadPersonas) || cantidadPersonas <= 0) {
+      throw new AppError(
+        400,
+        'La cantidad de personas debe ser mayor que cero.',
+      );
+    }
+
+    const inicio = parseFechaHoraUTC(fecha, hora);
+    const fin = addMinutes(inicio, RESERVATION_DURATION_MINUTES);
+    const ahora = nowRDAsUTC();
+
+    if (inicio < ahora) {
+      throw new AppError(
+        400,
+        'No se puede reprogramar una reserva a una fecha u hora pasada.',
+      );
+    }
+
+    const { actualizada, idMesaAnterior } = await prisma.$transaction(
+      async (tx) => {
+        const actual = await tx.reserva.findUnique({ where: { idReserva } });
+
+        if (!actual) {
+          throw new AppError(404, 'Reserva no encontrada.');
+        }
+
+        if (
+          actual.estado !== EstadoReserva.PENDIENTE &&
+          actual.estado !== EstadoReserva.CONFIRMADA
+        ) {
+          throw new AppError(
+            409,
+            `No se puede cambiar una reserva en estado ${actual.estado}.`,
+          );
+        }
+
+        const candidatas = await tx.mesa.findMany({
+          where: { activa: true, capacidad: { gte: cantidadPersonas } },
+          orderBy: [{ capacidad: 'asc' }, { numero: 'asc' }],
+        });
+
+        if (candidatas.length === 0) {
+          throw new AppError(
+            400,
+            'No contamos con mesas con capacidad para ese grupo.',
+          );
+        }
+
+        const ocupadas = await tx.reserva.findMany({
+          where: {
+            idReserva: { not: idReserva },
+            idMesa: { in: candidatas.map((m) => m.idMesa) },
+            estado: {
+              in: [
+                EstadoReserva.PENDIENTE,
+                EstadoReserva.CONFIRMADA,
+                EstadoReserva.OCUPADA,
+              ],
+            },
+            inicio: { lt: fin },
+            fin: { gt: inicio },
+          },
+          select: { idMesa: true },
+        });
+
+        const idsOcupadas = new Set(ocupadas.map((o) => o.idMesa));
+        const mesaAsignada = candidatas.find((m) => !idsOcupadas.has(m.idMesa));
+
+        if (!mesaAsignada) {
+          throw new AppError(
+            409,
+            'No hay mesas disponibles para ese horario. Por favor selecciona otra hora.',
+          );
+        }
+
+        const updated = await tx.reserva.update({
+          where: { idReserva },
+          data: {
+            idMesa: mesaAsignada.idMesa,
+            inicio,
+            fin,
+            cantidadPersonas,
+            ...(actual.tokenHash ? { tokenExpira: inicio } : {}),
+          },
+          include: RESERVA_INCLUDE,
+        });
+
+        return { actualizada: updated, idMesaAnterior: actual.idMesa };
+      },
+    );
+
+    if (idMesaAnterior !== actualizada.idMesa) {
+      emitTableStatusUpdate({ idMesa: idMesaAnterior, estado: 'LIBRE' });
+    }
+    emitTableStatusUpdate({ idMesa: actualizada.idMesa, estado: 'RESERVADA' });
+
+    return toReservaDTO(actualizada);
   }
 
   async getById(idParam: string) {
     const idReserva = parseReservaId(idParam);
     const reserva = await prisma.reserva.findUnique({
       where: { idReserva },
-      include: { cliente: true, mesa: true },
+      include: RESERVA_INCLUDE,
     });
 
     if (!reserva) {
@@ -292,9 +435,10 @@ export class ReservationsService {
     const actualizada = await prisma.reserva.update({
       where: { idReserva },
       data: { estado: EstadoReserva.CANCELADA },
-      include: { cliente: true, mesa: true },
+      include: RESERVA_INCLUDE,
     });
 
+    emitTableStatusUpdate({ idMesa: actualizada.idMesa, estado: 'LIBRE' });
     return toReservaDTO(actualizada);
   }
 
@@ -332,7 +476,7 @@ export class ReservationsService {
 
     const ahora = nowRDAsUTC();
 
-    return prisma.$transaction(async (tx) => {
+    const resultado = await prisma.$transaction(async (tx) => {
       const actual = await tx.reserva.findUnique({
         where: { idReserva },
       });
@@ -354,7 +498,7 @@ export class ReservationsService {
           estado: nuevoEstado,
           idUsuario: actual.idUsuario ?? idUsuario,
         },
-        include: { cliente: true, mesa: true },
+        include: RESERVA_INCLUDE,
       });
 
       // Upsert respeta el UNIQUE(id_reserva) de HISTORIAL cuando pasa LLEGADA -> LIBERAR
@@ -374,6 +518,7 @@ export class ReservationsService {
       });
 
       return {
+        idMesa: actualizada.idMesa,
         reserva: toReservaDTO(actualizada),
         historial: {
           idHistorial: historial.idHistorial,
@@ -382,5 +527,15 @@ export class ReservationsService {
         },
       };
     });
+
+    emitTableStatusUpdate({
+      idMesa: resultado.idMesa,
+      estado: nuevoEstado === EstadoReserva.OCUPADA ? 'OCUPADA' : 'LIBRE',
+    });
+
+    return {
+      reserva: resultado.reserva,
+      historial: resultado.historial,
+    };
   }
 }
