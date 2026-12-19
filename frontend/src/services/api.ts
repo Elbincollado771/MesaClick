@@ -68,10 +68,13 @@ export const api = {
     pedir<Disponibilidad>(`/reservations/availability?fecha=${fecha}&personas=${personas}`),
   crearReserva: (datos: NuevaReserva) =>
     pedir<Reserva>('/reservations', { method: 'POST', body: json(datos) }),
-  obtenerReserva: (idOCodigo: string | number) =>
-    pedir<Reserva>(`/reservations/${encodeURIComponent(String(idOCodigo))}`),
-  cancelarReserva: (idOCodigo: string | number) =>
-    pedir<Reserva>(`/reservations/${encodeURIComponent(String(idOCodigo))}/cancelar`, { method: 'PATCH' }),
+  // Gestión de la reserva por el comensal con el token del enlace (no hace falta iniciar sesión)
+  reservaPorToken: (token: string) =>
+    pedir<Reserva>(`/reservations/token/${encodeURIComponent(token)}`),
+  confirmarPorToken: (token: string) =>
+    pedir<Reserva>(`/reservations/token/${encodeURIComponent(token)}/confirmar`, { method: 'POST' }),
+  cancelarPorToken: (token: string) =>
+    pedir<Reserva>(`/reservations/token/${encodeURIComponent(token)}/cancelar`, { method: 'POST' }),
 
   // Personal (requieren token JWT)
   login: (correo: string, password: string) =>

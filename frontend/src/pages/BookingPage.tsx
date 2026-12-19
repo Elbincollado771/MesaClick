@@ -72,7 +72,8 @@ export function BookingPage() {
         hora,
         cantidadPersonas: personas,
       });
-      navigate(`/reserva/confirmacion?codigo=${reserva.codigo}`, { state: reserva });
+      // El token va en la dirección para poder recargar la página o volver a ella más tarde
+      navigate(reserva.token ? `/reserva/confirmacion?token=${reserva.token}` : '/reserva/confirmacion', { state: reserva });
     } catch (err) {
       setErrorGeneral((err as Error).message);
     } finally {

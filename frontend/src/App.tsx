@@ -19,6 +19,8 @@ export function App() {
           <Route element={<PublicLayout />}>
             <Route path="/reservar" element={<BookingPage />} />
             <Route path="/reserva/confirmacion" element={<ConfirmPage />} />
+            {/* Enlace del correo: el comensal consulta, confirma o cancela con su token */}
+            <Route path="/reserva/gestionar" element={<ConfirmPage modo="gestionar" />} />
           </Route>
 
           {/* Área del personal: dirección propia y protegida con inicio de sesión */}

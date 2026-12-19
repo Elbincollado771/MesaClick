@@ -66,6 +66,9 @@ export interface NuevaReserva {
 export interface Reserva extends NuevaReserva {
   idReserva: number;
   codigo: string;
+  // Clave secreta para consultar, confirmar o cancelar sin iniciar sesión.
+  // Solo la devuelve POST /api/reservations (y va en el enlace del correo).
+  token?: string;
   estado: EstadoReserva;
   mesa: { idMesa: number; numero: number; capacidad: number } | null;
 }
