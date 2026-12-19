@@ -34,6 +34,31 @@ export function authMiddleware(
   }
 }
 
+export function requireAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const user = (req as Request & { user?: JwtUserPayload }).user;
+  if (!user?.idUsuario) {
+    res
+      .status(401)
+      .json({
+        ok: false,
+        message: 'Sesión no válida o usuario no autenticado.',
+      });
+    return;
+  }
+  if (user.rol !== RolUsuario.ADMIN) {
+    res.status(403).json({
+      ok: false,
+      message: 'Solo un administrador puede realizar esta acción.',
+    });
+    return;
+  }
+  next();
+}
+
 export function getAuthUser(req: Request): JwtUserPayload {
   const user = (req as Request & { user?: JwtUserPayload }).user;
   if (!user?.idUsuario) {

@@ -4,6 +4,19 @@ import { ReservationsService } from './reservations.service';
 
 const service = new ReservationsService();
 
+export async function listReservations(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const data = await service.listByDate(req.query.fecha);
+    res.json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getAvailability(
   req: Request,
   res: Response,
@@ -26,8 +39,41 @@ export async function createReservation(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const data = await service.createReservation(req.body ?? {});
+    const data = await service.createReservation(req.body ?? {}, null);
     res.status(201).json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createConsoleReservation(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const user = getAuthUser(req);
+    const data = await service.createReservation(
+      req.body ?? {},
+      user.idUsuario,
+    );
+    res.status(201).json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateReservation(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const data = await service.updateReservation(
+      String(req.params.id),
+      req.body ?? {},
+    );
+    res.json({ ok: true, data });
   } catch (error) {
     next(error);
   }

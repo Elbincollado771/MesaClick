@@ -19,6 +19,46 @@ export async function getTables(
   }
 }
 
+export async function getTablesConfig(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const mesas = await service.listTablesConfig();
+    res.json({ ok: true, data: mesas });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createTable(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const mesa = await service.createTable(req.body ?? {});
+    res.status(201).json({ ok: true, data: mesa });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateTable(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const idMesa = Number(req.params.id);
+    const mesa = await service.updateTable(idMesa, req.body ?? {});
+    res.json({ ok: true, data: mesa });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function occupyTable(
   req: Request,
   res: Response,

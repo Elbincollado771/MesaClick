@@ -178,3 +178,59 @@ Las rutas marcadas con **JWT** requieren el header:
   ]
 }
 ```
+
+---
+
+## 5. Consola de reservas del personal (HU-04 y HU-05 — JWT)
+
+### `GET /api/reservations?fecha=YYYY-MM-DD` (JWT)
+
+- Lista todas las reservas del día seleccionado ordenadas por hora, incluyendo `registradoPor` (`string | null`, `null` si fue creada por el comensal desde la web).
+
+### `POST /api/reservations/consola` (JWT)
+
+- **Body:** mismo formato que `POST /api/reservations`.
+- **Diferencia:** guarda `idUsuario` del personal autenticado y devuelve `registradoPor` con su nombre. Emite `mesa:actualizada`.
+
+### `PATCH /api/reservations/:id` (JWT)
+
+- **Body:** `{ "fecha": "2026-12-20", "hora": "20:00", "cantidadPersonas": 4 }`
+- **Efecto:** solo aplica a reservas `PENDIENTE` o `CONFIRMADA`; reasigna la mesa óptima sin solapes (excluyendo la propia reserva) y emite `mesa:actualizada`.
+
+---
+
+## 6. Gestión de mesas y usuarios (HU-06 — JWT + Rol `ADMIN`)
+
+### `GET /api/tables/config` (ADMIN)
+
+- Lista todas las mesas (activas e inactivas): `{ idMesa, numero, capacidad, activa }`.
+
+### `POST /api/tables` (ADMIN)
+
+- **Body:** `{ "numero": 7, "capacidad": 4 }` -> `201 Created`.
+
+### `PATCH /api/tables/:id` (ADMIN)
+
+- **Body (campos opcionales):** `{ "numero": 7, "capacidad": 6, "activa": false }`.
+- Devuelve `409` si se intenta desactivar una mesa con reservas `PENDIENTE`, `CONFIRMADA` u `OCUPADA`.
+
+### `GET /api/users` (ADMIN)
+
+- Lista usuarios del sistema sin `password_hash`: `{ idUsuario, nombre, correo, rol, activo }`.
+
+### `POST /api/users` (ADMIN)
+
+- **Body:** `{ "nombre": "Juan Pérez", "correo": "juan@mesaclick.do", "rol": "PERSONAL", "password": "Password123" }` (mínimo 8 caracteres) -> `201 Created`.
+
+### `PATCH /api/users/:id` (ADMIN)
+
+- **Body (campos opcionales):** `{ "nombre", "correo", "rol", "activo", "password" }`.
+- Impide que un administrador cambie su propio rol o se desactive a sí mismo (`400`).
+
+---
+
+## 7. Tiempo real (WebSockets — Socket.IO)
+
+- **Evento emitido por el servidor:** `mesa:actualizada`
+- **Payload:** `{ "idMesa": number, "estado": "LIBRE" | "RESERVADA" | "OCUPADA" | "INACTIVA" }`
+- **Cuándo se emite:** al crear reserva (web o consola), modificar reserva, cancelar reserva, cambiar estado (`LLEGADA`, `NO_ASISTIO`, `LIBERAR`), sentar clientes (`POST /api/tables/:id/ocupar`), y al crear o actualizar una mesa.

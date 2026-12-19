@@ -10,6 +10,7 @@ import { historyRouter } from './modules/history/history.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { reservationsRouter } from './modules/reservations/reservations.routes';
 import { tablesRouter } from './modules/tables/tables.routes';
+import { usersRouter } from './modules/users/users.routes';
 
 export const app = express();
 
@@ -37,5 +38,6 @@ app.use('/api/tables', tablesRouter);
 app.use('/api/reservations', reservationsRouter);
 app.use('/api/history', historyRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/users', usersRouter);
 
 app.use(errorMiddleware);
