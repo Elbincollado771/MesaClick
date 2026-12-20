@@ -631,13 +631,13 @@ export class ReservationsService {
         include: RESERVA_INCLUDE,
       });
 
-      // Upsert respeta el UNIQUE(id_reserva) de HISTORIAL cuando pasa LLEGADA -> LIBERAR
+      // Upsert respeta el UNIQUE(id_reserva) de HISTORIAL cuando pasa LLEGADA -> LIBERAR.
+      // Al liberar la mesa se conserva la fecha y el usuario de la llegada original:
+      // solo se actualiza el resultado, para no alterar el historial de asistencia.
       const historial = await tx.historial.upsert({
         where: { idReserva },
         update: {
-          idUsuario,
           resultado: resultadoHistorial,
-          fechaRegistro: ahora,
         },
         create: {
           idReserva,
