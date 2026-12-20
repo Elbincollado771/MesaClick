@@ -1,11 +1,11 @@
-# Contratos de API REST — MesaClick (Semana 5)
+# Contratos de API REST — MesaClick (Versión Beta — Semana 6)
 
 Base URL local: `http://localhost:3000/api`
 
 Formato estándar de respuesta:
 
 - **Éxito (`200` / `201`):** `{ "ok": true, "data": ... }`
-- **Error (`400` / `401` / `403` / `404` / `409` / `500`):** `{ "ok": false, "message": "Mensaje legible para mostrar en UI" }`
+- **Error (`400` / `401` / `403` / `404` / `409` / `410` / `500`):** `{ "ok": false, "message": "Mensaje legible para mostrar en UI" }`
 
 Las rutas marcadas con **JWT** requieren el header:
 `Authorization: Bearer <token>`
@@ -34,12 +34,17 @@ Las rutas marcadas con **JWT** requieren el header:
 }
 ```
 
+### `GET /api/auth/me` (JWT)
+
+- Devuelve los datos del usuario autenticado desde el token.
+
 ---
 
 ## 2. Mesas (Panel del personal)
 
 ### `GET /api/tables` (JWT)
 
+- Calcula el estado en vivo de cada mesa activa: `OCUPADA` si tiene comensales sentados, `RESERVADA` solo si tiene una reserva `PENDIENTE`/`CONFIRMADA` próxima (dentro de los próximos **90 minutos** hasta su fin), y `LIBRE` en caso contrario.
 - **Respuesta `200`:**
 
 ```json
@@ -56,7 +61,7 @@ Las rutas marcadas con **JWT** requieren el header:
         "idReserva": 5,
         "idMesa": 2,
         "cliente": "Ana Martínez",
-        "fecha": "2026-12-16",
+        "fecha": "2026-12-20",
         "hora": "21:00",
         "cantidadPersonas": 2,
         "estado": "PENDIENTE"
@@ -82,7 +87,7 @@ Las rutas marcadas con **JWT** requieren el header:
 {
   "ok": true,
   "data": {
-    "fecha": "2026-12-17",
+    "fecha": "2026-12-20",
     "cantidadPersonas": 4,
     "horariosDisponibles": [
       "12:00",
@@ -114,7 +119,7 @@ Las rutas marcadas con **JWT** requieren el header:
   "nombre": "Ana Martínez",
   "telefono": "809-555-0101",
   "correo": "ana.martinez@correo.com",
-  "fecha": "2026-12-17",
+  "fecha": "2026-12-20",
   "hora": "20:00",
   "cantidadPersonas": 2
 }
@@ -131,25 +136,28 @@ Las rutas marcadas con **JWT** requieren el header:
     "nombre": "Ana Martínez",
     "telefono": "809-555-0101",
     "correo": "ana.martinez@correo.com",
-    "fecha": "2026-12-17",
+    "fecha": "2026-12-20",
     "hora": "20:00",
     "cantidadPersonas": 2,
     "estado": "PENDIENTE",
-    "mesa": { "idMesa": 1, "numero": 1, "capacidad": 2 }
+    "registradoPor": null,
+    "mesa": { "idMesa": 1, "numero": 1, "capacidad": 2 },
+    "token": "a1b2c3d4...",
+    "emailEnviado": true
   }
 }
 ```
 
-### `GET /api/reservations/:id` (Pública — acepta `7` o `MC-0007`)
+### `GET /api/reservations/:id` (JWT — solo personal; acepta `7` o `MC-0007`)
 
-- **Respuesta `200`:** mismo objeto `data` que `POST /api/reservations`.
+- Devuelve el detalle completo de la reserva (protegido contra acceso público por código).
 
 ### `PATCH /api/reservations/:id/estado` (JWT — acciones del plano)
 
 - **Body:** `{ "accion": "LLEGADA" }` o `"NO_ASISTIO"` o `"LIBERAR"` (también acepta `{ "estado": "OCUPADA" | "NO_ASISTIO" | "FINALIZADA" }`).
 - **Efecto:** actualiza `RESERVAS.estado` y registra/actualiza `HISTORIAL` (`ASISTIO` o `NO_ASISTIO`).
 
-### `PATCH /api/reservations/:id/cancelar` (Pública — cancelación del comensal)
+### `PATCH /api/reservations/:id/cancelar` (JWT — cancelación desde consola del personal)
 
 - **Respuesta `200`:** devuelve la reserva con `"estado": "CANCELADA"`.
 
@@ -233,4 +241,22 @@ Las rutas marcadas con **JWT** requieren el header:
 
 - **Evento emitido por el servidor:** `mesa:actualizada`
 - **Payload:** `{ "idMesa": number, "estado": "LIBRE" | "RESERVADA" | "OCUPADA" | "INACTIVA" }`
-- **Cuándo se emite:** al crear reserva (web o consola), modificar reserva, cancelar reserva, cambiar estado (`LLEGADA`, `NO_ASISTIO`, `LIBERAR`), sentar clientes (`POST /api/tables/:id/ocupar`), y al crear o actualizar una mesa.
+- **Cuándo se emite:** al crear reserva (web o consola), modificar reserva, confirmar o cancelar reserva, cambiar estado (`LLEGADA`, `NO_ASISTIO`, `LIBERAR`), sentar clientes (`POST /api/tables/:id/ocupar`), y al crear o actualizar una mesa.
+
+---
+
+## 8. Gestión del comensal por token y correos (HU-11 — Públicas)
+
+Al crear una reserva (`POST /api/reservations` o `POST /api/reservations/consola`), la respuesta `201` incluye `token` (secreto, guardado en MySQL solo como SHA-256), `emailEnviado` y, cuando se usa cuenta de prueba Ethereal, `emailPreviewUrl`. El correo enviado contiene el enlace `/reserva/gestionar?token=<token>`.
+
+### `GET /api/reservations/token/:token` (Pública)
+
+- Devuelve el detalle completo de la reserva asociada al token (`404` si no existe).
+
+### `POST /api/reservations/token/:token/confirmar` (Pública)
+
+- Pasa la reserva de `PENDIENTE` a `CONFIRMADA` (emite `mesa:actualizada`; devuelve `410` si expiró y `409` si ya fue cancelada o cerrada).
+
+### `POST /api/reservations/token/:token/cancelar` (Pública)
+
+- Cancela la reserva (`CANCELADA`), libera la mesa y emite `mesa:actualizada` (`409` si ya estaba cancelada o cerrada, `410` si expiró).

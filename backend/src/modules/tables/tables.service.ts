@@ -24,19 +24,11 @@ const MESA_CONFIG_SELECT = {
 export class TablesService {
   async listTablesWithStatus(fechaFiltro?: string) {
     const ahora = nowRDAsUTC();
-    const hoyISO = formatFechaUTC(ahora);
-
-    const rangoInicio = fechaFiltro
-      ? startOfDayUTC(fechaFiltro)
-      : startOfDayUTC(hoyISO);
+    // Muestra RESERVADA solo desde 90 min antes del inicio (coincide con la duración de un walk-in) hasta el fin
+    const rangoInicio = fechaFiltro ? startOfDayUTC(fechaFiltro) : ahora;
     const rangoFin = fechaFiltro
       ? endOfDayUTC(fechaFiltro)
-      : new Date(
-          Math.max(
-            endOfDayUTC(hoyISO).getTime(),
-            ahora.getTime() + 24 * 60 * 60 * 1000,
-          ),
-        );
+      : addMinutes(ahora, RESERVATION_DURATION_MINUTES);
 
     const mesas = await prisma.mesa.findMany({
       where: { activa: true },
@@ -51,7 +43,7 @@ export class TablesService {
                   in: [EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA],
                 },
                 inicio: { lte: rangoFin },
-                fin: { gte: rangoInicio },
+                fin: { gt: rangoInicio },
               },
             ],
           },
@@ -71,11 +63,10 @@ export class TablesService {
           r.estado === EstadoReserva.CONFIRMADA,
       );
 
-      // Prioriza reserva vigente/futura; si quedó una pendiente de hoy sin cerrar, también la muestra
-      const proxima =
-        activas.find((r) => r.fin >= ahora) ??
-        activas.find((r) => formatFechaUTC(r.inicio) === hoyISO) ??
-        null;
+      // En vista en vivo, solo marca RESERVADA si la reserva está próxima (<= 90 min) y no ha terminado
+      const proxima = fechaFiltro
+        ? (activas[0] ?? null)
+        : (activas.find((r) => r.inicio <= rangoFin && r.fin > ahora) ?? null);
 
       const reservaActiva = ocupada ?? proxima;
       const estado: EstadoMesaCalculado = ocupada

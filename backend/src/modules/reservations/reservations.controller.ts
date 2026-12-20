@@ -92,6 +92,45 @@ export async function getReservationById(
   }
 }
 
+export async function getReservationByToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const data = await service.getByToken(String(req.params.token));
+    res.json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function confirmReservationByToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const data = await service.confirmByToken(String(req.params.token));
+    res.json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function cancelReservationByToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const data = await service.cancelByToken(String(req.params.token));
+    res.json({ ok: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function updateReservationStatus(
   req: Request,
   res: Response,
