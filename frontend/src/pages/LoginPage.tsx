@@ -50,9 +50,9 @@ export function LoginPage() {
         <p className="muted">Gestiona las reservas y el plano de mesas.</p>
 
         <form onSubmit={ingresar} noValidate className="form">
-          <TextField etiqueta="Correo" name="correo" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} error={errores.correo} maxLength={150} />
+          <TextField etiqueta="Correo" name="correo" type="email" autoComplete="username" value={correo} onChange={(e) => { setCorreo(e.target.value); setErrores((p) => ({ ...p, correo: undefined })); }} error={errores.correo} maxLength={150} />
           <div className="password">
-            <TextField etiqueta="Contraseña" name="password" type={verPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errores.password} />
+            <TextField etiqueta="Contraseña" name="password" type={verPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrores((p) => ({ ...p, password: undefined })); }} error={errores.password} />
             <button type="button" className="password__ver" onClick={() => setVerPassword(!verPassword)}>
               {verPassword ? 'Ocultar' : 'Ver'}
             </button>

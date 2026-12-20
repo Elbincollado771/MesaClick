@@ -215,10 +215,10 @@ function FormReserva({ reserva, fechaInicial, onGuardada, onCancelar }: FormProp
     <form className="form" onSubmit={enviar} noValidate>
       {creando ? (
         <>
-          <TextField etiqueta="Nombre del cliente" name="nombre" autoComplete="off" value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} error={errores.nombre} maxLength={100} />
+          <TextField etiqueta="Nombre del cliente" name="nombre" autoComplete="off" value={cliente.nombre} onChange={(e) => { setCliente({ ...cliente, nombre: e.target.value }); setErrores((p) => ({ ...p, nombre: undefined })); }} error={errores.nombre} maxLength={100} />
           <div className="form__row">
-            <TextField etiqueta="Teléfono" name="telefono" type="tel" placeholder="809-555-0000" value={cliente.telefono} onChange={(e) => setCliente({ ...cliente, telefono: e.target.value })} error={errores.telefono} maxLength={20} />
-            <TextField etiqueta="Correo" name="correo" type="email" value={cliente.correo} onChange={(e) => setCliente({ ...cliente, correo: e.target.value })} error={errores.correo} maxLength={150} />
+            <TextField etiqueta="Teléfono" name="telefono" type="tel" placeholder="809-555-0000" value={cliente.telefono} onChange={(e) => { setCliente({ ...cliente, telefono: e.target.value }); setErrores((p) => ({ ...p, telefono: undefined })); }} error={errores.telefono} maxLength={20} />
+            <TextField etiqueta="Correo" name="correo" type="email" value={cliente.correo} onChange={(e) => { setCliente({ ...cliente, correo: e.target.value }); setErrores((p) => ({ ...p, correo: undefined })); }} error={errores.correo} maxLength={150} />
           </div>
         </>
       ) : (
@@ -230,7 +230,7 @@ function FormReserva({ reserva, fechaInicial, onGuardada, onCancelar }: FormProp
       )}
 
       <div className="form__row form__row--tres">
-        <TextField etiqueta="Fecha" name="fecha" type="date" min={hoyISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} error={errores.fecha} />
+        <TextField etiqueta="Fecha" name="fecha" type="date" min={hoyISO()} value={fecha} onChange={(e) => { setFecha(e.target.value); setErrores((p) => ({ ...p, fecha: undefined })); }} error={errores.fecha} />
         <SelectField etiqueta="Hora" name="hora" value={hora} onChange={(e) => setHora(e.target.value)} opciones={OPCIONES_HORA} />
         <SelectField etiqueta="Personas" name="personas" value={personas} onChange={(e) => setPersonas(Number(e.target.value))} opciones={PERSONAS} />
       </div>

@@ -190,8 +190,8 @@ function FormMesa({ mesa, sugerido, onGuardada, onCancelar }: FormMesaProps) {
   return (
     <form className="form" onSubmit={enviar} noValidate>
       <div className="form__row">
-        <TextField etiqueta="Número de mesa" name="numero" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} error={errores.numero} />
-        <TextField etiqueta="Capacidad (personas)" name="capacidad" type="number" min={1} max={20} inputMode="numeric" value={capacidad} onChange={(e) => setCapacidad(e.target.value)} error={errores.capacidad} />
+        <TextField etiqueta="Número de mesa" name="numero" type="number" min={1} inputMode="numeric" value={numero} onChange={(e) => { setNumero(e.target.value); setErrores((p) => ({ ...p, numero: undefined })); }} error={errores.numero} />
+        <TextField etiqueta="Capacidad (personas)" name="capacidad" type="number" min={1} max={20} inputMode="numeric" value={capacidad} onChange={(e) => { setCapacidad(e.target.value); setErrores((p) => ({ ...p, capacidad: undefined })); }} error={errores.capacidad} />
       </div>
       {mesa && <p className="hint">Cambiar la capacidad no mueve las reservas que ya tiene la mesa.</p>}
       {errores.general && <p className="alert">{errores.general}</p>}
@@ -343,8 +343,8 @@ function FormUsuario({ usuario, esPropio, onGuardado, onCancelar }: FormUsuarioP
 
   return (
     <form className="form" onSubmit={enviar} noValidate>
-      <TextField etiqueta="Nombre completo" name="nombre" autoComplete="off" value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} error={errores.nombre} maxLength={100} />
-      <TextField etiqueta="Correo" name="correo" type="email" autoComplete="off" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} error={errores.correo} maxLength={150} />
+      <TextField etiqueta="Nombre completo" name="nombre" autoComplete="off" value={datos.nombre} onChange={(e) => { setDatos({ ...datos, nombre: e.target.value }); setErrores((p) => ({ ...p, nombre: undefined })); }} error={errores.nombre} maxLength={100} />
+      <TextField etiqueta="Correo" name="correo" type="email" autoComplete="off" value={datos.correo} onChange={(e) => { setDatos({ ...datos, correo: e.target.value }); setErrores((p) => ({ ...p, correo: undefined })); }} error={errores.correo} maxLength={150} />
       <SelectField
         etiqueta="Rol"
         name="rol"
@@ -355,7 +355,7 @@ function FormUsuario({ usuario, esPropio, onGuardado, onCancelar }: FormUsuarioP
       />
       {esPropio && <p className="hint">No puedes cambiar tu propio rol, para no perder el acceso a esta pantalla.</p>}
       {!usuario && (
-        <TextField etiqueta="Contraseña inicial" name="password" type="password" autoComplete="new-password" value={datos.password} onChange={(e) => setDatos({ ...datos, password: e.target.value })} error={errores.password} />
+        <TextField etiqueta="Contraseña inicial" name="password" type="password" autoComplete="new-password" value={datos.password} onChange={(e) => { setDatos({ ...datos, password: e.target.value }); setErrores((p) => ({ ...p, password: undefined })); }} error={errores.password} />
       )}
       {errores.general && <p className="alert">{errores.general}</p>}
       <div className="modal__botones">

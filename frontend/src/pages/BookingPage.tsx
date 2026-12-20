@@ -153,13 +153,13 @@ export function BookingPage() {
         {paso === 3 && (
           <form id="form-datos" className="paso form" key="p3" onSubmit={enviar} noValidate>
             <h2>¿A nombre de quién?</h2>
-            <TextField etiqueta="Nombre completo" name="nombre" autoComplete="name" value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} error={errores.nombre} maxLength={100} />
+            <TextField etiqueta="Nombre completo" name="nombre" autoComplete="name" value={datos.nombre} onChange={(e) => { setDatos({ ...datos, nombre: e.target.value }); setErrores((p) => ({ ...p, nombre: undefined })); }} error={errores.nombre} maxLength={100} />
             <div className="form__row">
-              <TextField etiqueta="Teléfono" name="telefono" type="tel" autoComplete="tel" placeholder="809-555-0000" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} error={errores.telefono} maxLength={20} />
-              <TextField etiqueta="Correo" name="correo" type="email" autoComplete="email" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} error={errores.correo} maxLength={150} />
+              <TextField etiqueta="Teléfono" name="telefono" type="tel" autoComplete="tel" placeholder="809-555-0000" value={datos.telefono} onChange={(e) => { setDatos({ ...datos, telefono: e.target.value }); setErrores((p) => ({ ...p, telefono: undefined })); }} error={errores.telefono} maxLength={20} />
+              <TextField etiqueta="Correo" name="correo" type="email" autoComplete="email" value={datos.correo} onChange={(e) => { setDatos({ ...datos, correo: e.target.value }); setErrores((p) => ({ ...p, correo: undefined })); }} error={errores.correo} maxLength={150} />
             </div>
             {errorGeneral && <p className="alert">{errorGeneral}</p>}
-            <p className="hint">Guarda tu código de reserva: con él puedes consultarla o cancelarla.</p>
+            <p className="hint">Te enviaremos un correo con un enlace para confirmar o cancelar tu reserva.</p>
           </form>
         )}
 
