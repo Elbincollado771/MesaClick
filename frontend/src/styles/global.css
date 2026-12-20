@@ -164,6 +164,7 @@ button, input { font-family: inherit; }
 
 /* ===== Plano del salón ===== */
 .en-vivo { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--libre); margin-right: 0.35rem; animation: pulso 1.5s infinite; vertical-align: middle; }
+.en-vivo--off { background: #94a3b8; animation: none; }
 .ocupacion { display: flex; align-items: center; gap: 0.75rem; background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 0.6rem 0.9rem; box-shadow: var(--sombra); }
 .ocupacion__texto { display: flex; flex-direction: column; line-height: 1.1; }
 .ocupacion__texto strong { font-size: 1.3rem; }

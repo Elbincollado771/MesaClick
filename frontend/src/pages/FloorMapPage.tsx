@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { TableCard } from '../components/TableCard';
 import { Toast } from '../components/Toast';
 import { api } from '../services/api';
+import { socket } from '../services/socket';
 import type { AccionReserva, EstadoMesa, Mesa } from '../types/mesaclick';
 
 type Filtro = 'TODAS' | EstadoMesa;
@@ -17,7 +18,8 @@ const FILTROS: { valor: Filtro; texto: string }[] = [
   { valor: 'OCUPADA', texto: 'Ocupadas' },
 ];
 
-const REFRESCO_MS = 15000; // mientras llega el tiempo real (Socket.IO, Semana 6), el plano se actualiza solo
+// Respaldo: si se pierde la conexión en vivo, el plano igual se relee cada 60 s
+const REFRESCO_MS = 60000;
 
 export function FloorMapPage() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -28,6 +30,7 @@ export function FloorMapPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [enVivo, setEnVivo] = useState(socket.connected);
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
   // GET /api/tables — mesas con su estado calculado y la reserva vigente
@@ -47,6 +50,31 @@ export function FloorMapPage() {
     cargar();
     const id = setInterval(() => cargar(true), REFRESCO_MS);
     return () => clearInterval(id);
+  }, [cargar]);
+
+  // Tiempo real (Socket.IO): el backend emite 'mesa:actualizada' cuando cambia una mesa
+  // (llegada, inasistencia, liberar, cancelar, reserva nueva) y el plano se relee al instante.
+  useEffect(() => {
+    const alConectar = () => {
+      setEnVivo(true);
+      cargar(true); // por si hubo cambios mientras estaba desconectado
+    };
+    const alDesconectar = () => setEnVivo(false);
+    const alActualizar = () => cargar(true);
+
+    socket.on('connect', alConectar);
+    socket.on('disconnect', alDesconectar);
+    socket.on('connect_error', alDesconectar);
+    socket.on('mesa:actualizada', alActualizar);
+    socket.connect();
+
+    return () => {
+      socket.off('connect', alConectar);
+      socket.off('disconnect', alDesconectar);
+      socket.off('connect_error', alDesconectar);
+      socket.off('mesa:actualizada', alActualizar);
+      socket.disconnect();
+    };
   }, [cargar]);
 
   const seleccion = mesas.find((m) => m.idMesa === seleccionId) ?? null;
@@ -94,7 +122,8 @@ export function FloorMapPage() {
         <div>
           <h1>Plano del salón</h1>
           <p className="muted">
-            <span className="en-vivo" /> Datos reales · se actualiza cada 15 s ·{' '}
+            <span className={enVivo ? 'en-vivo' : 'en-vivo en-vivo--off'} />{' '}
+            {enVivo ? 'En vivo · se actualiza al instante' : 'Sin conexión en vivo · se actualiza cada 60 s'} ·{' '}
             <button type="button" className="enlace" onClick={() => cargar(true)}>Actualizar ahora</button>
           </p>
         </div>
